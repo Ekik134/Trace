@@ -67,4 +67,6 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun getSelectedTagIds(): Set<Long> = selectedTagIds.value
+
+    fun getSearchQuery(): String = searchQuery.value
 }

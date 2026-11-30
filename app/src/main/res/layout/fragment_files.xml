@@ -136,6 +136,22 @@
         app:layout_constraintBottom_toBottomOf="parent"
         tools:listitem="@layout/item_file_card" />
 
+    <!-- Заглушка "Нет файлов" -->
+    <TextView
+        android:id="@+id/tvEmptyState"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Нет файлов, соответствующих\nискомому запросу"
+        android:textAlignment="center"
+        android:textColor="#B0BEC5"
+        android:textSize="18sp"
+        android:fontFamily="@font/comfortaa_semibold"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="@id/rvFiles"
+        app:layout_constraintBottom_toBottomOf="@id/rvFiles"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
     <!-- Шапка (поверх всего) -->
     <include
         layout="@layout/view_top_bar"

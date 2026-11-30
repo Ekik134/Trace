@@ -38,4 +38,6 @@ class TagsViewModel(application: Application) : AndroidViewModel(application) {
     fun onSearchQueryChanged(query: String) {
         searchQuery.value = query
     }
+
+    fun getSearchQuery(): String = searchQuery.value
 }

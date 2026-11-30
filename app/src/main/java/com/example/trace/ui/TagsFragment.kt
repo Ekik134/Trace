@@ -6,6 +6,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageButton
+import android.widget.TextView
 import androidx.appcompat.widget.AppCompatEditText
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
@@ -33,11 +34,10 @@ class TagsFragment : Fragment(R.layout.fragment_tags) {
         val btnSearchAction = view.findViewById<ImageButton>(R.id.btnSearchAction)
         val etSearch = view.findViewById<AppCompatEditText>(R.id.etSearch)
         val btnAddTag = view.findViewById<View>(R.id.btnAddTag)
-        val tvEmptyState = view.findViewById<View>(R.id.tvEmptyState)
+        val tvEmptyState = view.findViewById<TextView>(R.id.tvEmptyState)
 
         // 1. Настройка адаптера
         tagAdapter = TagAdapter(emptyList()) { tag ->
-            // Переход в редактор с передачей ID (для редактирования)
             val bundle = Bundle().apply { putLong("editTagId", tag.id) }
             findNavController().navigate(R.id.action_tagsFragment_to_tagEditorFragment, bundle)
         }
@@ -47,24 +47,17 @@ class TagsFragment : Fragment(R.layout.fragment_tags) {
             adapter = tagAdapter
         }
 
-        // 2. Клик по кнопке "Добавить тег" (переход на создание)
+        // 2. Клик по кнопке "Добавить тег"
         btnAddTag.setOnClickListener {
             findNavController().navigate(R.id.action_tagsFragment_to_tagEditorFragment)
         }
 
-        // 3. Поиск
-        etSearch.doAfterTextChanged { text ->
-            viewModel.onSearchQueryChanged(text?.toString() ?: "")
-        }
-
+        // 3. Поиск (кнопка и клавиатура)
         val performSearch = {
             val query = etSearch.text.toString().trim()
             if (query.isNotEmpty()) {
-                // Скрываем клавиатуру
                 val imm = requireContext().getSystemService(InputMethodManager::class.java)
                 imm?.hideSoftInputFromWindow(etSearch.windowToken, 0)
-
-                // Обновляем ViewModel
                 viewModel.onSearchQueryChanged(query)
             }
         }
@@ -81,16 +74,28 @@ class TagsFragment : Fragment(R.layout.fragment_tags) {
             }
         }
 
+        // Реактивный поиск при вводе
+        etSearch.doAfterTextChanged { text ->
+            viewModel.onSearchQueryChanged(text?.toString() ?: "")
+        }
+
         // 4. Подписка на данные
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.tags.collect { tags ->
                     tagAdapter.updateData(tags)
 
-                    // Показ заглушки, если тегов нет
                     if (tags.isEmpty()) {
                         tvEmptyState.visibility = View.VISIBLE
                         rvTags.visibility = View.GONE
+
+                        // Меняем текст в зависимости от наличия поискового запроса
+                        val currentQuery = viewModel.getSearchQuery()
+                        if (currentQuery.isNotEmpty()) {
+                            tvEmptyState.text = "Нет тегов, соответствующих\nискомому запросу"
+                        } else {
+                            tvEmptyState.text = "Вы ещё не добавили ни\nодного тега"
+                        }
                     } else {
                         tvEmptyState.visibility = View.GONE
                         rvTags.visibility = View.VISIBLE

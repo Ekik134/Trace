@@ -8,6 +8,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageButton
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -39,7 +40,6 @@ class FilesFragment : Fragment(R.layout.fragment_files) {
     private lateinit var chipGroupFilters: ChipGroup
     private var allTags: List<TagEntity> = emptyList()
 
-    // Обработчик выбора файла
     private val pickFileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let {
             try {
@@ -62,9 +62,10 @@ class FilesFragment : Fragment(R.layout.fragment_files) {
         val btnSearchAction = view.findViewById<ImageButton>(R.id.btnSearchAction)
         val btnAddFile = view.findViewById<View>(R.id.btnAddFile)
         val btnAddTagFilter = view.findViewById<View>(R.id.btnAddTagFilter)
+        val tvEmptyState = view.findViewById<TextView>(R.id.tvEmptyState)
         chipGroupFilters = view.findViewById(R.id.chipGroupFilters)
 
-        // 1. Загрузка всех тегов для отображения имен
+        // 1. Загрузка тегов
         viewLifecycleOwner.lifecycleScope.launch {
             allTags = AppDatabase.getDatabase(requireContext()).tagDao().getAllTags().first()
             updateFilterChips(viewModel.getSelectedTagIds())
@@ -81,7 +82,7 @@ class FilesFragment : Fragment(R.layout.fragment_files) {
             adapter = fileAdapter
         }
 
-        // 3. Обработка аргументов (откуда пришли)
+        // 3. Обработка аргументов
         arguments?.let { args ->
             args.getString("searchQuery")?.let { query ->
                 etSearch.setText(query)
@@ -109,15 +110,12 @@ class FilesFragment : Fragment(R.layout.fragment_files) {
             showFilterSelectionDialog()
         }
 
-        // 6. Логика поиска (кнопка и клавиатура)
+        // 6. Поиск
         val performSearch = {
             val query = etSearch.text.toString().trim()
             if (query.isNotEmpty()) {
-                // Скрываем клавиатуру
                 val imm = requireContext().getSystemService(InputMethodManager::class.java)
                 imm?.hideSoftInputFromWindow(etSearch.windowToken, 0)
-
-                // Обновляем ViewModel
                 viewModel.onSearchQueryChanged(query)
             }
         }
@@ -134,16 +132,31 @@ class FilesFragment : Fragment(R.layout.fragment_files) {
             }
         }
 
-        // 7. Обработка ручного ввода (реактивно)
         etSearch.doAfterTextChanged { text ->
             viewModel.onSearchQueryChanged(text?.toString() ?: "")
         }
 
-        // 8. Подписка на файлы
+        // 7. Подписка на файлы с логикой пустого состояния
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.files.collect { files ->
                     fileAdapter.updateData(files)
+
+                    if (files.isEmpty()) {
+                        tvEmptyState.visibility = View.VISIBLE
+                        rvFiles.visibility = View.GONE
+
+                        // Меняем текст в зависимости от того, есть ли поиск
+                        val currentQuery = viewModel.getSearchQuery()
+                        if (currentQuery.isNotEmpty()) {
+                            tvEmptyState.text = "Нет файлов, соответствующих\nискомому запросу"
+                        } else {
+                            tvEmptyState.text = "Вы ещё не добавили ни\nодного файла"
+                        }
+                    } else {
+                        tvEmptyState.visibility = View.GONE
+                        rvFiles.visibility = View.VISIBLE
+                    }
                 }
             }
         }
