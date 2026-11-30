@@ -28,7 +28,17 @@
         android:label="Onboarding"
         tools:layout="@layout/fragment_onboarding">
         <action
-            android:id="@+id/action_onboardingFragment_to_mainGraph"
+            android:id="@+id/action_onboardingFragment_to_onboardingSlidesFragment"
+            app:destination="@id/onboardingSlidesFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/onboardingSlidesFragment"
+        android:name="com.example.trace.ui.OnboardingSlidesFragment"
+        android:label="Onboarding Slides"
+        tools:layout="@layout/fragment_onboarding_slides">
+        <action
+            android:id="@+id/action_onboardingSlidesFragment_to_mainGraph"
             app:destination="@id/mainGraph"
             app:popUpTo="@id/nav_graph"
             app:popUpToInclusive="true" />

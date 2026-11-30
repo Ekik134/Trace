@@ -46,10 +46,9 @@ class OnboardingFragment : Fragment(R.layout.fragment_onboarding) {
                     Log.d("OnboardingFragment", "Saving name: $name")
                     userPreferences.saveUserName(name)
 
-                    Log.d("OnboardingFragment", "Navigating to Main Graph")
-                    // Важно: если у вас в nav_graph нет action_onboardingFragment_to_mainGraph,
-                    // используйте R.id.mainGraph напрямую
-                    findNavController().navigate(R.id.action_onboardingFragment_to_mainGraph)
+                    Log.d("OnboardingFragment", "Navigating to Onboarding Slides")
+                    // Переход на слайды (флаг НЕ ставим)
+                    findNavController().navigate(R.id.action_onboardingFragment_to_onboardingSlidesFragment)
 
                 } catch (e: Exception) {
                     Log.e("OnboardingFragment", "Crash on save/navigate", e)

@@ -23,11 +23,14 @@ class MainActivity : AppCompatActivity() {
 
         navController.addOnDestinationChangedListener { _, destination, _ ->
             when (destination.id) {
-                R.id.startFragment, R.id.onboardingFragment,
-                R.id.fileDetailFragment, R.id.fileEditorFragment,
-                R.id.tagEditorFragment -> bottomNav.visibility = View.GONE
+                R.id.startFragment,
+                R.id.onboardingFragment,
+                R.id.onboardingSlidesFragment,
+                R.id.fileDetailFragment,
+                R.id.fileEditorFragment,
+                R.id.tagEditorFragment -> bottomNav.visibility = android.view.View.GONE
 
-                else -> bottomNav.visibility = View.VISIBLE
+                else -> bottomNav.visibility = android.view.View.VISIBLE
             }
         }
     }

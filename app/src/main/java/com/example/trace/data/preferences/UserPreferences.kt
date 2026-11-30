@@ -24,7 +24,7 @@ class UserPreferences(private val context: Context) {
             preferences[USER_NAME] ?: ""
         }
 
-    // Флаг онбординга (пригодится позже)
+    // Получить флаг онбординга
     val isOnboardingCompleted: Flow<Boolean> = context.dataStore.data
         .map { preferences ->
             preferences[IS_ONBOARDING_COMPLETED] ?: false
@@ -34,6 +34,13 @@ class UserPreferences(private val context: Context) {
     suspend fun saveUserName(name: String) {
         context.dataStore.edit { preferences ->
             preferences[USER_NAME] = name
+        }
+    }
+
+    // Сохранить флаг завершения онбординга
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[IS_ONBOARDING_COMPLETED] = completed
         }
     }
 }

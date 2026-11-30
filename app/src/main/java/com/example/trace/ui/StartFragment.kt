@@ -26,26 +26,25 @@ class StartFragment : Fragment(R.layout.fragment_start) {
             delay(1500) // Задержка для визуала
 
             try {
-                // Безопасное чтение из DataStore
-                val userName = userPreferences.userNameFlow
+                // Читаем флаг завершения онбординга
+                val isCompleted = userPreferences.isOnboardingCompleted
                     .catch { e ->
                         Log.e("StartFragment", "Error reading DataStore", e)
-                        emit("") // Если ошибка, считаем, что имени нет
+                        emit(false) // Если ошибка, считаем, что онбординг не пройден
                     }
                     .first()
 
-                Log.d("StartFragment", "Read name: '$userName'")
+                Log.d("StartFragment", "Is onboarding completed: $isCompleted")
 
-                if (userName.isBlank()) {
-                    Log.d("StartFragment", "Navigating to Onboarding")
-                    findNavController().navigate(R.id.action_startFragment_to_onboardingFragment)
-                } else {
+                if (isCompleted) {
                     Log.d("StartFragment", "Navigating to Main Graph")
                     findNavController().navigate(R.id.action_startFragment_to_mainGraph)
+                } else {
+                    Log.d("StartFragment", "Navigating to Onboarding")
+                    findNavController().navigate(R.id.action_startFragment_to_onboardingFragment)
                 }
             } catch (e: Exception) {
                 Log.e("StartFragment", "Navigation crashed", e)
-                // Если навигация упала, показываем ошибку (или ничего не делаем)
             }
         }
     }
