@@ -1,7 +1,11 @@
 package com.example.trace.ui
 
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.ImageButton
 import androidx.appcompat.widget.AppCompatEditText
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
@@ -26,6 +30,7 @@ class TagsFragment : Fragment(R.layout.fragment_tags) {
         super.onViewCreated(view, savedInstanceState)
 
         val rvTags = view.findViewById<RecyclerView>(R.id.rvTags)
+        val btnSearchAction = view.findViewById<ImageButton>(R.id.btnSearchAction)
         val etSearch = view.findViewById<AppCompatEditText>(R.id.etSearch)
         val btnAddTag = view.findViewById<View>(R.id.btnAddTag)
         val tvEmptyState = view.findViewById<View>(R.id.tvEmptyState)
@@ -50,6 +55,30 @@ class TagsFragment : Fragment(R.layout.fragment_tags) {
         // 3. Поиск
         etSearch.doAfterTextChanged { text ->
             viewModel.onSearchQueryChanged(text?.toString() ?: "")
+        }
+
+        val performSearch = {
+            val query = etSearch.text.toString().trim()
+            if (query.isNotEmpty()) {
+                // Скрываем клавиатуру
+                val imm = requireContext().getSystemService(InputMethodManager::class.java)
+                imm?.hideSoftInputFromWindow(etSearch.windowToken, 0)
+
+                // Обновляем ViewModel
+                viewModel.onSearchQueryChanged(query)
+            }
+        }
+
+        btnSearchAction.setOnClickListener { performSearch() }
+
+        etSearch.setOnEditorActionListener { _, actionId, event ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH ||
+                (event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)) {
+                performSearch()
+                true
+            } else {
+                false
+            }
         }
 
         // 4. Подписка на данные
