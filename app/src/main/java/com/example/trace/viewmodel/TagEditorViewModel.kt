@@ -37,52 +37,69 @@ class TagEditorViewModel(application: Application) : AndroidViewModel(applicatio
     private val _deleteSuccess = MutableSharedFlow<Unit>()
     val deleteSuccess: SharedFlow<Unit> = _deleteSuccess.asSharedFlow()
 
-
     fun loadTag(tagId: Long) {
         viewModelScope.launch {
             _currentTag.value = repository.getTagById(tagId)
-            // Принудительно перезагружаем списки
             refreshRelations(tagId)
         }
     }
 
-    // Вспомогательный метод для обновления связей
     private suspend fun refreshRelations(tagId: Long) {
         _parents.value = repository.getParentsOf(tagId)
         _children.value = repository.getChildrenOf(tagId)
     }
 
-    fun saveTag(tagId: Long?, name: String, iconUri: String?) {
+    // --- НОВЫЙ МЕТОД СОХРАНЕНИЯ ---
+    fun saveTagWithRelations(
+        tagId: Long?,
+        name: String,
+        iconUri: String?,
+        parentIds: List<Long>,
+        childIds: List<Long>
+    ) {
         viewModelScope.launch {
-            if (tagId == null) {
-                // Создание нового тега (передаем iconUri)
-                repository.createTag(name, iconUri)
-            } else {
-                // Обновление существующего
-                repository.updateTag(TagModel(id = tagId, name = name, iconUri = iconUri))
-            }
-            _saveSuccess.emit(Unit)
-        }
-    }
+            try {
+                // 1. Сохраняем/Обновляем сам тег
+                val savedId: Long = if (tagId == null) {
+                    val result = repository.createTag(name, iconUri)
+                    result.getOrNull() ?: throw Exception("Ошибка создания тега")
+                } else {
+                    repository.updateTag(TagModel(id = tagId, name = name, iconUri = iconUri))
+                    tagId
+                }
 
-    fun addParentRelation(parentId: Long, childId: Long) {
-        viewModelScope.launch {
-            val result = repository.addRelation(parentId = parentId, childId = childId)
-            result.onSuccess {
-                refreshRelations(childId) // childId - это текущий тег
-            }.onFailure { error ->
-                _errorEvent.emit(error.message ?: "Ошибка связи")
-            }
-        }
-    }
+                // 2. Синхронизируем связи
+                // Получаем текущие связи из БД
+                val currentParentsInDb = repository.getParentsOf(savedId).map { it.id }
+                val currentChildrenInDb = repository.getChildrenOf(savedId).map { it.id }
 
-    fun addChildRelation(parentId: Long, childId: Long) {
-        viewModelScope.launch {
-            val result = repository.addRelation(parentId = parentId, childId = childId)
-            result.onSuccess {
-                refreshRelations(parentId) // parentId - это текущий тег
-            }.onFailure { error ->
-                _errorEvent.emit(error.message ?: "Ошибка связи")
+                // Удаляем те, которых нет в новых списках
+                currentParentsInDb.forEach { dbParentId ->
+                    if (!parentIds.contains(dbParentId)) {
+                        repository.removeRelation(dbParentId, savedId)
+                    }
+                }
+                currentChildrenInDb.forEach { dbChildId ->
+                    if (!childIds.contains(dbChildId)) {
+                        repository.removeRelation(savedId, dbChildId)
+                    }
+                }
+
+                // Добавляем новые
+                parentIds.forEach { parentId ->
+                    if (!currentParentsInDb.contains(parentId)) {
+                        repository.addRelation(parentId, savedId)
+                    }
+                }
+                childIds.forEach { childId ->
+                    if (!currentChildrenInDb.contains(childId)) {
+                        repository.addRelation(savedId, childId)
+                    }
+                }
+
+                _saveSuccess.emit(Unit)
+            } catch (e: Exception) {
+                _errorEvent.emit(e.message ?: "Неизвестная ошибка")
             }
         }
     }
@@ -90,21 +107,8 @@ class TagEditorViewModel(application: Application) : AndroidViewModel(applicatio
     fun deleteTag(tagId: Long) {
         viewModelScope.launch {
             val result = repository.deleteTag(tagId)
-            result.onSuccess {
-                _deleteSuccess.emit(Unit) // Сообщаем фрагменту об успехе
-            }.onFailure { error ->
-                _errorEvent.emit(error.message ?: "Ошибка удаления")
-            }
-        }
-    }
-
-    fun removeRelation(parentId: Long, childId: Long, currentTagId: Long) {
-        viewModelScope.launch {
-            val result = repository.removeRelation(parentId, childId)
-            result.onSuccess {
-                // Перезагружаем оба списка для текущего тега
-                refreshRelations(currentTagId)
-            }
+            result.onSuccess { _deleteSuccess.emit(Unit) }
+                .onFailure { _errorEvent.emit(it.message ?: "Ошибка удаления") }
         }
     }
 }

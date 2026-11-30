@@ -39,7 +39,14 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
     private lateinit var etName: EditText
     private lateinit var ivTagIcon: ImageView
 
-    // --- ПЕРЕМЕННЫЕ ДЛЯ ОТСЛЕЖИВАНИЯ ИЗМЕНЕНИЙ ---
+    // Текущие (редактируемые) списки
+    private val pendingParents = mutableListOf<TagModel>()
+    private val pendingChildren = mutableListOf<TagModel>()
+
+    // Изначальные списки (для сравнения)
+    private val initialParents = mutableListOf<TagModel>()
+    private val initialChildren = mutableListOf<TagModel>()
+
     private var initialName: String = ""
     private var initialIconUri: String? = null
 
@@ -86,6 +93,7 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
             btnDelete.visibility = View.GONE
         }
 
+        // Загрузка данных
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.currentTag.collect { tag ->
@@ -96,8 +104,6 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
                             ivTagIcon.load(File(tag.iconUri))
                             ivTagIcon.clearColorFilter()
                         }
-
-                        // --- СОХРАНЯЕМ ИЗНАЧАЛЬНОЕ СОСТОЯНИЕ ---
                         initialName = tag.name
                         initialIconUri = tag.iconUri
                     }
@@ -105,17 +111,14 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
             }
         }
 
-        // ... (Подписки на родителей/детей, кнопки +)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.parents.collect { parents ->
-                    chipGroupParents.removeAllViews()
-                    parents.forEach { parent ->
-                        val chip = createTagChip(parent) {
-                            viewModel.removeRelation(parent.id, editTagId!!, editTagId!!)
-                        }
-                        chipGroupParents.addView(chip)
-                    }
+                    pendingParents.clear()
+                    pendingParents.addAll(parents)
+                    initialParents.clear()
+                    initialParents.addAll(parents) // Сохраняем изначальное состояние
+                    updateParentsUI(chipGroupParents)
                 }
             }
         }
@@ -123,17 +126,16 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.children.collect { children ->
-                    chipGroupChildren.removeAllViews()
-                    children.forEach { child ->
-                        val chip = createTagChip(child) {
-                            viewModel.removeRelation(editTagId!!, child.id, editTagId!!)
-                        }
-                        chipGroupChildren.addView(chip)
-                    }
+                    pendingChildren.clear()
+                    pendingChildren.addAll(children)
+                    initialChildren.clear()
+                    initialChildren.addAll(children) // Сохраняем изначальное состояние
+                    updateChildrenUI(chipGroupChildren)
                 }
             }
         }
 
+        // Обработчики кнопок
         btnAddParent.setOnClickListener {
             if (editTagId == null) {
                 Toast.makeText(requireContext(), "Сначала сохраните тег", Toast.LENGTH_SHORT).show()
@@ -150,17 +152,24 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
             showTagSelectionDialog(isForParent = false)
         }
 
+        // СОХРАНЕНИЕ
         btnSave.setOnClickListener {
             val name = etName.text.toString().trim()
             if (name.isEmpty()) {
                 etName.error = "Введите название тега"
                 return@setOnClickListener
             }
-            viewModel.saveTag(editTagId, name, selectedIconUri)
+
+            viewModel.saveTagWithRelations(
+                tagId = editTagId,
+                name = name,
+                iconUri = selectedIconUri,
+                parentIds = pendingParents.map { it.id },
+                childIds = pendingChildren.map { it.id }
+            )
         }
 
-        // ... (Подписки на saveSuccess, errorEvent, deleteSuccess) - без изменений
-
+        // ... (подписки на saveSuccess, errorEvent, deleteSuccess)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.saveSuccess.collect {
@@ -169,7 +178,6 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
                 }
             }
         }
-
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.errorEvent.collect { msg ->
@@ -177,7 +185,6 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
                 }
             }
         }
-
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.deleteSuccess.collect {
@@ -191,49 +198,60 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
             AlertDialog.Builder(requireContext())
                 .setTitle("Удалить тег?")
                 .setMessage("Вы уверены? Все связи с этим тегом также будут удалены.")
-                .setPositiveButton("Удалить") { _, _ ->
-                    editTagId?.let { id -> deleteTagAndClose(id) }
-                }
+                .setPositiveButton("Удалить") { _, _ -> editTagId?.let { viewModel.deleteTag(it) } }
                 .setNegativeButton("Отмена", null)
                 .show()
         }
 
-        // --- ЛОГИКА ДЛЯ ОТМЕНЫ С ПРОВЕРКОЙ ИЗМЕНЕНИЙ ---
+        // ОТМЕНА
         val cancelAction = {
             if (hasUnsavedChanges()) {
                 AlertDialog.Builder(requireContext())
                     .setTitle("Отменить изменения?")
                     .setMessage("Вы уверены, что хотите выйти без сохранения?")
-                    .setPositiveButton("Да") { _, _ ->
-                        findNavController().navigateUp()
-                    }
+                    .setPositiveButton("Да") { _, _ -> findNavController().navigateUp() }
                     .setNegativeButton("Нет", null)
                     .show()
             } else {
                 findNavController().navigateUp()
             }
         }
-
         btnCancel.setOnClickListener { cancelAction() }
         btnClose.setOnClickListener { cancelAction() }
     }
 
-    // --- ПРОВЕРКА НА НЕСОХРАНЕННЫЕ ИЗМЕНЕНИЯ ---
+    // ПРАВИЛЬНАЯ ПРОВЕРКА ИЗМЕНЕНИЙ
     private fun hasUnsavedChanges(): Boolean {
         val currentName = etName.text.toString()
 
-        if (editTagId == null) {
-            // Новый тег: если введено имя или выбрана иконка
-            return currentName.isNotEmpty() || selectedIconUri != null
-        }
+        // Сравниваем текущие списки с изначальными
+        val parentsChanged = pendingParents.map { it.id }.toSet() != initialParents.map { it.id }.toSet()
+        val childrenChanged = pendingChildren.map { it.id }.toSet() != initialChildren.map { it.id }.toSet()
 
-        // Существующий тег: сравниваем с изначальными
-        return currentName != initialName || selectedIconUri != initialIconUri
+        return currentName != initialName ||
+                selectedIconUri != initialIconUri ||
+                parentsChanged || childrenChanged
     }
 
-    private fun deleteTagAndClose(tagId: Long) {
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.deleteTag(tagId)
+    private fun updateParentsUI(chipGroup: ChipGroup) {
+        chipGroup.removeAllViews()
+        pendingParents.forEach { parent ->
+            val chip = createTagChip(parent) {
+                pendingParents.remove(parent)
+                updateParentsUI(chipGroup)
+            }
+            chipGroup.addView(chip)
+        }
+    }
+
+    private fun updateChildrenUI(chipGroup: ChipGroup) {
+        chipGroup.removeAllViews()
+        pendingChildren.forEach { child ->
+            val chip = createTagChip(child) {
+                pendingChildren.remove(child)
+                updateChildrenUI(chipGroup)
+            }
+            chipGroup.addView(chip)
         }
     }
 
@@ -253,16 +271,15 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
             val db = AppDatabase.getDatabase(requireContext())
             val allTags = db.tagDao().getAllTags().first()
 
-            val currentParents = viewModel.parents.value.map { it.id }
-            val currentChildren = viewModel.children.value.map { it.id }
-            val allRelatedIds = (currentParents + currentChildren).toSet()
+            val currentIds = if (isForParent) pendingParents.map { it.id } else pendingChildren.map { it.id }
 
+            // Исключаем себя и уже добавленных
             val availableTags = allTags.filter { tag ->
-                tag.id != editTagId && tag.id !in allRelatedIds
+                tag.id != editTagId && !currentIds.contains(tag.id)
             }
 
             if (availableTags.isEmpty()) {
-                Toast.makeText(requireContext(), "Нет доступных тегов для добавления", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), "Нет доступных тегов", Toast.LENGTH_SHORT).show()
                 return@launch
             }
 
@@ -272,10 +289,14 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
                 .setTitle("Выберите тег")
                 .setItems(names) { _, which ->
                     val selectedTag = availableTags[which]
+                    val model = TagModel(selectedTag.id, selectedTag.name, selectedTag.iconUri)
+
                     if (isForParent) {
-                        viewModel.addParentRelation(parentId = selectedTag.id, childId = editTagId!!)
+                        pendingParents.add(model)
+                        view?.findViewById<ChipGroup>(R.id.chipGroupParents)?.let { updateParentsUI(it) }
                     } else {
-                        viewModel.addChildRelation(parentId = editTagId!!, childId = selectedTag.id)
+                        pendingChildren.add(model)
+                        view?.findViewById<ChipGroup>(R.id.chipGroupChildren)?.let { updateChildrenUI(it) }
                     }
                 }
                 .show()
