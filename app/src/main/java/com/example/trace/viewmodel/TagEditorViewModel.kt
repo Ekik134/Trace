@@ -49,7 +49,6 @@ class TagEditorViewModel(application: Application) : AndroidViewModel(applicatio
         _children.value = repository.getChildrenOf(tagId)
     }
 
-    // --- НОВЫЙ МЕТОД СОХРАНЕНИЯ ---
     fun saveTagWithRelations(
         tagId: Long?,
         name: String,
@@ -69,7 +68,6 @@ class TagEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 }
 
                 // 2. Синхронизируем связи
-                // Получаем текущие связи из БД
                 val currentParentsInDb = repository.getParentsOf(savedId).map { it.id }
                 val currentChildrenInDb = repository.getChildrenOf(savedId).map { it.id }
 
@@ -85,15 +83,29 @@ class TagEditorViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 }
 
-                // Добавляем новые
+                // Добавляем новых родителей с проверкой на цикл
                 parentIds.forEach { parentId ->
                     if (!currentParentsInDb.contains(parentId)) {
-                        repository.addRelation(parentId, savedId)
+                        if (wouldCreateCycle(newParentId = parentId, newChildId = savedId)) {
+                            throw Exception("Невозможно добавить связь: это создаст цикл в древе")
+                        }
+                        val result = repository.addRelation(parentId, savedId)
+                        if (result.isFailure) {
+                            throw Exception(result.exceptionOrNull()?.message ?: "Ошибка добавления связи")
+                        }
                     }
                 }
+
+                // Добавляем новых детей с проверкой на цикл
                 childIds.forEach { childId ->
                     if (!currentChildrenInDb.contains(childId)) {
-                        repository.addRelation(savedId, childId)
+                        if (wouldCreateCycle(newParentId = savedId, newChildId = childId)) {
+                            throw Exception("Невозможно добавить связь: это создаст цикл в древе")
+                        }
+                        val result = repository.addRelation(savedId, childId)
+                        if (result.isFailure) {
+                            throw Exception(result.exceptionOrNull()?.message ?: "Ошибка добавления связи")
+                        }
                     }
                 }
 
@@ -102,6 +114,13 @@ class TagEditorViewModel(application: Application) : AndroidViewModel(applicatio
                 _errorEvent.emit(e.message ?: "Неизвестная ошибка")
             }
         }
+    }
+
+    // Проверка: создаст ли добавление связи (newParentId -> newChildId) цикл?
+    private suspend fun wouldCreateCycle(newParentId: Long, newChildId: Long): Boolean {
+        if (newParentId == newChildId) return true
+        // Если newParentId уже является потомком newChildId, то добавление связи создаст цикл
+        return repository.isDescendant(childId = newParentId, parentId = newChildId)
     }
 
     fun deleteTag(tagId: Long) {

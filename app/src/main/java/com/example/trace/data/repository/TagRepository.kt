@@ -83,8 +83,8 @@ class TagRepository(
         return try {
             val tag = tagDao.getTagById(tagId)
             if (tag != null) {
-                tagRelationDao.clearRelationsForTag(tagId) // Сначала чистим связи
-                tagDao.deleteTag(tag) // Удаляем сам тег
+                tagRelationDao.clearRelationsForTag(tagId)
+                tagDao.deleteTag(tag)
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -92,31 +92,24 @@ class TagRepository(
         }
     }
 
-    // --- УПРАВЛЕНИЕ СВЯЗЯМИ (ИЕРАРХИЯ) ---
+    // --- УПРАВЛЕНИЕ СВЯЗЯМИ ---
 
-    /**
-     * Добавить связь между тегами с полной валидацией
-     * @param parentId ID родительского тега (Включает в себя)
-     * @param childId ID дочернего тега (Входит в)
-     */
     suspend fun addRelation(parentId: Long, childId: Long): Result<Unit> {
-        // 1. Защита: Нельзя связать тег с самим собой
         if (parentId == childId) {
             return Result.failure(Exception("Тег не может быть родителем самому себе"))
         }
 
-        // 2. Защита: Проверка на создание цикла (А -> Б -> А)
-        if (tagRelationDao.isDescendant(childId = parentId, parentId = childId)) {
-            return Result.failure(Exception("Невозможно добавить связь."))
+        // Проверка на цикл: является ли parentId потомком childId?
+        if (isDescendant(childId = parentId, parentId = childId)) {
+            return Result.failure(Exception("Невозможно добавить связь: это создаст цикл в древе"))
         }
 
-        // 3. Защита от дубликатов (если связь уже существует)
+        // Проверка на дубликат
         val existingParents = tagRelationDao.getParentsOf(childId)
         if (existingParents.any { it.ancestorId == parentId }) {
             return Result.failure(Exception("Этот тег уже добавлен в связи"))
         }
 
-        // 4. Вставка
         return try {
             tagRelationDao.insertRelation(TagRelationEntity(parentId, childId))
             Result.success(Unit)
@@ -133,6 +126,12 @@ class TagRepository(
         } catch (e: Exception) {
             Result.failure(Exception("Ошибка при удалении связи: ${e.message}"))
         }
+    }
+
+    // --- ПРОВЕРКА ЦИКЛОВ ---
+
+    suspend fun isDescendant(childId: Long, parentId: Long): Boolean {
+        return tagRelationDao.isDescendant(childId, parentId)
     }
 
     // --- МАППИНГ ---

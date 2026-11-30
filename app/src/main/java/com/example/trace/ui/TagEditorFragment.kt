@@ -117,7 +117,7 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
                     pendingParents.clear()
                     pendingParents.addAll(parents)
                     initialParents.clear()
-                    initialParents.addAll(parents) // Сохраняем изначальное состояние
+                    initialParents.addAll(parents)
                     updateParentsUI(chipGroupParents)
                 }
             }
@@ -129,7 +129,7 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
                     pendingChildren.clear()
                     pendingChildren.addAll(children)
                     initialChildren.clear()
-                    initialChildren.addAll(children) // Сохраняем изначальное состояние
+                    initialChildren.addAll(children)
                     updateChildrenUI(chipGroupChildren)
                 }
             }
@@ -152,7 +152,6 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
             showTagSelectionDialog(isForParent = false)
         }
 
-        // СОХРАНЕНИЕ
         btnSave.setOnClickListener {
             val name = etName.text.toString().trim()
             if (name.isEmpty()) {
@@ -169,7 +168,7 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
             )
         }
 
-        // ... (подписки на saveSuccess, errorEvent, deleteSuccess)
+        // Подписки на события ViewModel
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.saveSuccess.collect {
@@ -203,7 +202,7 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
                 .show()
         }
 
-        // ОТМЕНА
+        // Отмена
         val cancelAction = {
             if (hasUnsavedChanges()) {
                 AlertDialog.Builder(requireContext())
@@ -220,17 +219,11 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
         btnClose.setOnClickListener { cancelAction() }
     }
 
-    // ПРАВИЛЬНАЯ ПРОВЕРКА ИЗМЕНЕНИЙ
     private fun hasUnsavedChanges(): Boolean {
         val currentName = etName.text.toString()
-
-        // Сравниваем текущие списки с изначальными
         val parentsChanged = pendingParents.map { it.id }.toSet() != initialParents.map { it.id }.toSet()
         val childrenChanged = pendingChildren.map { it.id }.toSet() != initialChildren.map { it.id }.toSet()
-
-        return currentName != initialName ||
-                selectedIconUri != initialIconUri ||
-                parentsChanged || childrenChanged
+        return currentName != initialName || selectedIconUri != initialIconUri || parentsChanged || childrenChanged
     }
 
     private fun updateParentsUI(chipGroup: ChipGroup) {
@@ -271,15 +264,18 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
             val db = AppDatabase.getDatabase(requireContext())
             val allTags = db.tagDao().getAllTags().first()
 
-            val currentIds = if (isForParent) pendingParents.map { it.id } else pendingChildren.map { it.id }
+            // Собираем ID всех тегов, которые уже есть в любой из связей
+            val allRelatedIds = mutableSetOf<Long>()
+            allRelatedIds.addAll(pendingParents.map { it.id })
+            allRelatedIds.addAll(pendingChildren.map { it.id })
 
-            // Исключаем себя и уже добавленных
+            // Фильтруем: исключаем себя и все уже добавленные теги
             val availableTags = allTags.filter { tag ->
-                tag.id != editTagId && !currentIds.contains(tag.id)
+                tag.id != editTagId && tag.id !in allRelatedIds
             }
 
             if (availableTags.isEmpty()) {
-                Toast.makeText(requireContext(), "Нет доступных тегов", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), "Нет доступных тегов для добавления", Toast.LENGTH_SHORT).show()
                 return@launch
             }
 
