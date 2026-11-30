@@ -5,7 +5,6 @@
     android:id="@+id/nav_graph"
     app:startDestination="@id/startFragment">
 
-    <!-- 1. Стартовый экран (SCR-01) -->
     <fragment
         android:id="@+id/startFragment"
         android:name="com.example.trace.ui.StartFragment"
@@ -23,7 +22,6 @@
             app:popUpToInclusive="true" />
     </fragment>
 
-    <!-- 2. Экран знакомства (SCR-02) -->
     <fragment
         android:id="@+id/onboardingFragment"
         android:name="com.example.trace.ui.OnboardingFragment"
@@ -36,19 +34,16 @@
             app:popUpToInclusive="true" />
     </fragment>
 
-    <!-- 3. Вложенный граф для нижней навигации -->
     <navigation
         android:id="@+id/mainGraph"
         app:startDestination="@id/homeFragment">
 
-        <!-- Вкладка "Главная" (SCR-03) -->
         <fragment
             android:id="@+id/homeFragment"
             android:name="com.example.trace.ui.HomeFragment"
             android:label="Home"
             tools:layout="@layout/fragment_home">
 
-            <!-- НОВЫЙ ПЕРЕХОД: Из недавних файлов на Главной в Детали -->
             <action
                 android:id="@+id/action_homeFragment_to_fileDetailFragment"
                 app:destination="@id/fileDetailFragment" />
@@ -64,7 +59,6 @@
                 app:destination="@id/filesFragment" />
         </fragment>
 
-        <!-- Вкладка "Дерево" (SCR-06) -->
         <fragment
             android:id="@+id/treeFragment"
             android:name="com.example.trace.ui.TreeFragment"
@@ -75,7 +69,6 @@
                 app:destination="@id/tagEditorFragment" />
         </fragment>
 
-        <!-- Вкладка "Теги" (SCR-04) -->
         <fragment
             android:id="@+id/tagsFragment"
             android:name="com.example.trace.ui.TagsFragment"
@@ -86,14 +79,12 @@
                 app:destination="@id/tagEditorFragment" />
         </fragment>
 
-        <!-- Вкладка "Профиль" (SCR-08) -->
         <fragment
             android:id="@+id/profileFragment"
             android:name="com.example.trace.ui.ProfileFragment"
             android:label="Profile"
             tools:layout="@layout/fragment_profile" />
 
-        <!-- Вкладка "Файлы" -->
         <fragment
             android:id="@+id/filesFragment"
             android:name="com.example.trace.ui.FilesFragment"
@@ -108,9 +99,6 @@
         </fragment>
     </navigation>
 
-    <!-- 4. Экраны, открывающиеся ПОВЕРХ нижней навигации -->
-
-    <!-- Детали файла (SCR-09) -->
     <fragment
         android:id="@+id/fileDetailFragment"
         android:name="com.example.trace.ui.FileDetailFragment"
@@ -119,7 +107,6 @@
         <action
             android:id="@+id/action_fileDetailFragment_to_fileEditorFragment"
             app:destination="@id/fileEditorFragment" />
-        <!-- Возврат назад (например, после удаления) -->
         <action
             android:id="@+id/action_fileDetailFragment_to_filesFragment"
             app:destination="@id/filesFragment"
@@ -127,7 +114,6 @@
             app:popUpToInclusive="true" />
     </fragment>
 
-    <!-- Редактор файла / Добавление (SCR-10) -->
     <fragment
         android:id="@+id/fileEditorFragment"
         android:name="com.example.trace.ui.FileEditorFragment"
@@ -140,7 +126,6 @@
             app:popUpToInclusive="true" />
     </fragment>
 
-    <!-- Редактор тега (SCR-11) -->
     <fragment
         android:id="@+id/tagEditorFragment"
         android:name="com.example.trace.ui.TagEditorFragment"

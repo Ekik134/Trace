@@ -3,10 +3,16 @@
         android:id="@id/homeFragment"
         android:icon="@android:drawable/ic_menu_compass"
         android:title="Главная" />
+
+    <item
+        android:id="@id/filesFragment"
+        android:icon="@android:drawable/ic_menu_agenda"
+        android:title="Файлы" />
+
     <item
         android:id="@id/treeFragment"
         android:icon="@android:drawable/ic_menu_sort_by_size"
-        android:title="Дерево" />
+        android:title="Древо" />
     <item
         android:id="@id/tagsFragment"
         android:icon="@android:drawable/ic_menu_manage"
