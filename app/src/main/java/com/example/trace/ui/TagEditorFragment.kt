@@ -33,18 +33,23 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
 
     private val viewModel: TagEditorViewModel by viewModels()
     private var editTagId: Long? = null
-    private var selectedIconUri: String? = null // Путь к выбранной иконке
+    private var selectedIconUri: String? = null
     private lateinit var fileStorageManager: FileStorageManager
 
-    // Обработчик выбора картинки из галереи
+    private lateinit var etName: EditText
+    private lateinit var ivTagIcon: ImageView
+
+    // --- ПЕРЕМЕННЫЕ ДЛЯ ОТСЛЕЖИВАНИЯ ИЗМЕНЕНИЙ ---
+    private var initialName: String = ""
+    private var initialIconUri: String? = null
+
     private val pickImageLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
-            // Сохраняем картинку в приватную папку приложения
             val (localPath, _) = fileStorageManager.saveFileToInternalStorage(it, "image/*")
             if (localPath != null) {
                 selectedIconUri = localPath
-                // Отображаем выбранную иконку на экране
-                view?.findViewById<ImageView>(R.id.ivTagIcon)?.load(File(localPath))
+                ivTagIcon.load(File(localPath))
+                ivTagIcon.clearColorFilter()
             }
         }
     }
@@ -54,7 +59,7 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
 
         fileStorageManager = FileStorageManager(requireContext())
 
-        val etName = view.findViewById<EditText>(R.id.etName)
+        etName = view.findViewById(R.id.etName)
         val btnSave = view.findViewById<Button>(R.id.btnSave)
         val btnCancel = view.findViewById<Button>(R.id.btnCancel)
         val btnClose = view.findViewById<ImageButton>(R.id.btnClose)
@@ -64,9 +69,8 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
         val btnAddChild = view.findViewById<ImageButton>(R.id.btnAddChild)
         val chipGroupParents = view.findViewById<ChipGroup>(R.id.chipGroupParents)
         val chipGroupChildren = view.findViewById<ChipGroup>(R.id.chipGroupChildren)
-        val ivTagIcon = view.findViewById<ImageView>(R.id.ivTagIcon) // Иконка в редакторе
+        ivTagIcon = view.findViewById(R.id.ivTagIcon)
 
-        // Клик по иконке -> открываем проводник/галерею
         ivTagIcon.setOnClickListener {
             pickImageLauncher.launch("image/*")
         }
@@ -82,26 +86,26 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
             btnDelete.visibility = View.GONE
         }
 
-        // Подписка на загрузку имени и иконки текущего тега
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.currentTag.collect { tag ->
                     if (tag != null) {
                         etName.setText(tag.name)
-
-                        // Загрузка иконки (если есть)
                         if (!tag.iconUri.isNullOrBlank()) {
                             selectedIconUri = tag.iconUri
-                            val ivIcon = view.findViewById<ImageView>(R.id.ivTagIcon)
-                            ivIcon.load(File(tag.iconUri))
-                            ivIcon.clearColorFilter() // <-- Важно
+                            ivTagIcon.load(File(tag.iconUri))
+                            ivTagIcon.clearColorFilter()
                         }
+
+                        // --- СОХРАНЯЕМ ИЗНАЧАЛЬНОЕ СОСТОЯНИЕ ---
+                        initialName = tag.name
+                        initialIconUri = tag.iconUri
                     }
                 }
             }
         }
 
-        // Подписка на Родителей
+        // ... (Подписки на родителей/детей, кнопки +)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.parents.collect { parents ->
@@ -116,7 +120,6 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
             }
         }
 
-        // Подписка на Детей
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.children.collect { children ->
@@ -131,7 +134,6 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
             }
         }
 
-        // Обработчики кнопок "+"
         btnAddParent.setOnClickListener {
             if (editTagId == null) {
                 Toast.makeText(requireContext(), "Сначала сохраните тег", Toast.LENGTH_SHORT).show()
@@ -148,18 +150,17 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
             showTagSelectionDialog(isForParent = false)
         }
 
-        // Сохранение тега
         btnSave.setOnClickListener {
             val name = etName.text.toString().trim()
             if (name.isEmpty()) {
                 etName.error = "Введите название тега"
                 return@setOnClickListener
             }
-            // Передаем имя и путь к иконке
             viewModel.saveTag(editTagId, name, selectedIconUri)
         }
 
-        // ... (остальные подписки на saveSuccess, errorEvent, deleteSuccess)
+        // ... (Подписки на saveSuccess, errorEvent, deleteSuccess) - без изменений
+
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.saveSuccess.collect {
@@ -197,8 +198,37 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
                 .show()
         }
 
-        btnCancel.setOnClickListener { findNavController().navigateUp() }
-        btnClose.setOnClickListener { findNavController().navigateUp() }
+        // --- ЛОГИКА ДЛЯ ОТМЕНЫ С ПРОВЕРКОЙ ИЗМЕНЕНИЙ ---
+        val cancelAction = {
+            if (hasUnsavedChanges()) {
+                AlertDialog.Builder(requireContext())
+                    .setTitle("Отменить изменения?")
+                    .setMessage("Вы уверены, что хотите выйти без сохранения?")
+                    .setPositiveButton("Да") { _, _ ->
+                        findNavController().navigateUp()
+                    }
+                    .setNegativeButton("Нет", null)
+                    .show()
+            } else {
+                findNavController().navigateUp()
+            }
+        }
+
+        btnCancel.setOnClickListener { cancelAction() }
+        btnClose.setOnClickListener { cancelAction() }
+    }
+
+    // --- ПРОВЕРКА НА НЕСОХРАНЕННЫЕ ИЗМЕНЕНИЯ ---
+    private fun hasUnsavedChanges(): Boolean {
+        val currentName = etName.text.toString()
+
+        if (editTagId == null) {
+            // Новый тег: если введено имя или выбрана иконка
+            return currentName.isNotEmpty() || selectedIconUri != null
+        }
+
+        // Существующий тег: сравниваем с изначальными
+        return currentName != initialName || selectedIconUri != initialIconUri
     }
 
     private fun deleteTagAndClose(tagId: Long) {
