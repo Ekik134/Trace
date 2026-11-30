@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.trace.data.local.AppDatabase
+import com.example.trace.data.local.entity.TagEntity
 import com.example.trace.data.model.TagModel
 import com.example.trace.data.repository.TagRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class TagEditorViewModel(application: Application) : AndroidViewModel(application) {
@@ -28,6 +30,9 @@ class TagEditorViewModel(application: Application) : AndroidViewModel(applicatio
     private val _children = MutableStateFlow<List<TagModel>>(emptyList())
     val children: StateFlow<List<TagModel>> = _children.asStateFlow()
 
+    private val _allTags = MutableStateFlow<List<TagEntity>>(emptyList())
+    val allTags: StateFlow<List<TagEntity>> = _allTags.asStateFlow()
+
     private val _saveSuccess = MutableSharedFlow<Unit>()
     val saveSuccess: SharedFlow<Unit> = _saveSuccess.asSharedFlow()
 
@@ -36,6 +41,12 @@ class TagEditorViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _deleteSuccess = MutableSharedFlow<Unit>()
     val deleteSuccess: SharedFlow<Unit> = _deleteSuccess.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            _allTags.value = db.tagDao().getAllTags().first()
+        }
+    }
 
     fun loadTag(tagId: Long) {
         viewModelScope.launch {
@@ -129,5 +140,9 @@ class TagEditorViewModel(application: Application) : AndroidViewModel(applicatio
             result.onSuccess { _deleteSuccess.emit(Unit) }
                 .onFailure { _errorEvent.emit(it.message ?: "Ошибка удаления") }
         }
+    }
+
+    fun getTagEntityById(id: Long): TagEntity? {
+        return _allTags.value.find { it.id == id }
     }
 }

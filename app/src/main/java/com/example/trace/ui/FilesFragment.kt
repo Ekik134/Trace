@@ -67,8 +67,12 @@ class FilesFragment : Fragment(R.layout.fragment_files) {
 
         // 1. Загрузка тегов
         viewLifecycleOwner.lifecycleScope.launch {
-            allTags = AppDatabase.getDatabase(requireContext()).tagDao().getAllTags().first()
-            updateFilterChips(viewModel.getSelectedTagIds())
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.allTags.collect { tags ->
+                    allTags = tags
+                    updateFilterChips(viewModel.getSelectedTagIds())
+                }
+            }
         }
 
         // 2. Настройка адаптера

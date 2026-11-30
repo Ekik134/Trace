@@ -260,42 +260,40 @@ class TagEditorFragment : Fragment(R.layout.fragment_tag_editor) {
     }
 
     private fun showTagSelectionDialog(isForParent: Boolean) {
-        viewLifecycleOwner.lifecycleScope.launch {
-            val db = AppDatabase.getDatabase(requireContext())
-            val allTags = db.tagDao().getAllTags().first()
+        // Берем теги из ViewModel (они уже загружены в init)
+        val allTags = viewModel.allTags.value
 
-            // Собираем ID всех тегов, которые уже есть в любой из связей
-            val allRelatedIds = mutableSetOf<Long>()
-            allRelatedIds.addAll(pendingParents.map { it.id })
-            allRelatedIds.addAll(pendingChildren.map { it.id })
+        // Собираем ID всех тегов, которые уже есть в любой из связей
+        val allRelatedIds = mutableSetOf<Long>()
+        allRelatedIds.addAll(pendingParents.map { it.id })
+        allRelatedIds.addAll(pendingChildren.map { it.id })
 
-            // Фильтруем: исключаем себя и все уже добавленные теги
-            val availableTags = allTags.filter { tag ->
-                tag.id != editTagId && tag.id !in allRelatedIds
-            }
-
-            if (availableTags.isEmpty()) {
-                Toast.makeText(requireContext(), "Нет доступных тегов для добавления", Toast.LENGTH_SHORT).show()
-                return@launch
-            }
-
-            val names = availableTags.map { it.name }.toTypedArray()
-
-            AlertDialog.Builder(requireContext())
-                .setTitle("Выберите тег")
-                .setItems(names) { _, which ->
-                    val selectedTag = availableTags[which]
-                    val model = TagModel(selectedTag.id, selectedTag.name, selectedTag.iconUri)
-
-                    if (isForParent) {
-                        pendingParents.add(model)
-                        view?.findViewById<ChipGroup>(R.id.chipGroupParents)?.let { updateParentsUI(it) }
-                    } else {
-                        pendingChildren.add(model)
-                        view?.findViewById<ChipGroup>(R.id.chipGroupChildren)?.let { updateChildrenUI(it) }
-                    }
-                }
-                .show()
+        // Фильтруем: исключаем себя и все уже добавленные теги
+        val availableTags = allTags.filter { tag ->
+            tag.id != editTagId && tag.id !in allRelatedIds
         }
+
+        if (availableTags.isEmpty()) {
+            Toast.makeText(requireContext(), "Нет доступных тегов для добавления", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val names = availableTags.map { it.name }.toTypedArray()
+
+        AlertDialog.Builder(requireContext())
+            .setTitle("Выберите тег")
+            .setItems(names) { _, which ->
+                val selectedTag = availableTags[which]
+                val model = TagModel(selectedTag.id, selectedTag.name, selectedTag.iconUri)
+
+                if (isForParent) {
+                    pendingParents.add(model)
+                    view?.findViewById<ChipGroup>(R.id.chipGroupParents)?.let { updateParentsUI(it) }
+                } else {
+                    pendingChildren.add(model)
+                    view?.findViewById<ChipGroup>(R.id.chipGroupChildren)?.let { updateChildrenUI(it) }
+                }
+            }
+            .show()
     }
 }
