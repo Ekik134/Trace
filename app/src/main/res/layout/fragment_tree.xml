@@ -7,6 +7,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_main_gradient">
 
+    <!-- Заголовок экрана -->
     <TextView
         android:id="@+id/tvTitle"
         android:layout_width="wrap_content"
@@ -41,6 +42,22 @@
         app:layout_constraintTop_toBottomOf="@id/titleDivider"
         app:layout_constraintBottom_toTopOf="@id/btnAddFile"
         tools:listitem="@layout/item_tree_node" />
+
+    <!-- Заглушка "Вы ещё не добавили ни одного тега" -->
+    <TextView
+        android:id="@+id/tvEmptyState"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Вы ещё не добавили ни\nодного тега"
+        android:textAlignment="center"
+        android:textColor="#B0BEC5"
+        android:textSize="18sp"
+        android:fontFamily="@font/comfortaa_semibold"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="@id/rvTree"
+        app:layout_constraintBottom_toBottomOf="@id/rvTree"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
 
     <!-- Кнопка Добавить файл -->
     <Button
