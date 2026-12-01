@@ -1,9 +1,13 @@
 package com.example.trace.ui
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.FileProvider // <-- ИМПОРТ
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -21,6 +25,7 @@ import java.io.File
 class FileDetailFragment : Fragment(R.layout.fragment_file_detail) {
 
     private val viewModel: FileDetailViewModel by viewModels()
+    private var currentLocalUri: String? = null // Храним путь к файлу
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -36,17 +41,15 @@ class FileDetailFragment : Fragment(R.layout.fragment_file_detail) {
                 viewModel.fileWithTags.collect { data ->
                     if (data != null) {
                         val file = data.file
+                        currentLocalUri = file.localUri // Сохраняем путь
 
                         view.findViewById<TextView>(R.id.tvFileName)?.text = file.name
-
                         val sizeKb = (file.size ?: 0) / 1024
                         view.findViewById<TextView>(R.id.tvFileMeta)?.text =
                             "Тип: ${file.mimeType ?: "неизвестно"}\nРазмер: $sizeKb Кб"
-
                         view.findViewById<TextView>(R.id.tvDescriptionContent)?.text =
                             file.description?.takeIf { it.isNotBlank() } ?: "Описания нет"
 
-                        // Превью
                         val ivPreview = view.findViewById<ImageView>(R.id.ivFilePreview)
                         val imagePath = file.previewPath ?: file.localUri
                         if (imagePath != null && file.mimeType?.startsWith("image/") == true) {
@@ -55,7 +58,7 @@ class FileDetailFragment : Fragment(R.layout.fragment_file_detail) {
                             ivPreview?.setImageResource(R.drawable.ic_pdf_miniature)
                         }
 
-                        // ОТРИСОВКА ТЕГОВ
+                        // Отрисовка тегов
                         chipGroupTags.removeAllViews()
                         if (data.tags.isEmpty()) {
                             tvNoTags.visibility = View.VISIBLE
@@ -63,7 +66,6 @@ class FileDetailFragment : Fragment(R.layout.fragment_file_detail) {
                         } else {
                             tvNoTags.visibility = View.GONE
                             chipGroupTags.visibility = View.VISIBLE
-
                             data.tags.forEach { tag ->
                                 val chip = Chip(requireContext()).apply {
                                     text = tag.name
@@ -80,13 +82,51 @@ class FileDetailFragment : Fragment(R.layout.fragment_file_detail) {
             }
         }
 
+        // Кнопка закрытия
         view.findViewById<View>(R.id.btnClose)?.setOnClickListener {
             findNavController().navigateUp()
         }
 
+        // Кнопка "Редактировать"
         view.findViewById<View>(R.id.btnEdit)?.setOnClickListener {
             val bundle = Bundle().apply { putLong("editFileId", fileId) }
             findNavController().navigate(R.id.action_fileDetailFragment_to_fileEditorFragment, bundle)
+        }
+
+        // --- НОВАЯ ЛОГИКА ДЛЯ КНОПКИ "ОТКРЫТЬ" ---
+        view.findViewById<View>(R.id.btnOpen)?.setOnClickListener {
+            val path = currentLocalUri
+            if (path != null) {
+                openFileWithExternalApp(path)
+            } else {
+                Toast.makeText(requireContext(), "Файл не найден на устройстве", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun openFileWithExternalApp(filePath: String) {
+        try {
+            val file = File(filePath)
+
+            // Получаем URI через FileProvider (безопасный способ для Android 7+)
+            val uri: Uri = FileProvider.getUriForFile(
+                requireContext(),
+                "${requireContext().packageName}.fileprovider", // Должно совпадать с манифестом
+                file
+            )
+
+            // Определяем тип файла (MIME) по расширению
+            val mimeType = requireContext().contentResolver.getType(uri) ?: "*/*"
+
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mimeType)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+
+            startActivity(intent)
+
+        } catch (e: Exception) {
+            Toast.makeText(requireContext(), "Не удалось открыть файл: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 }
