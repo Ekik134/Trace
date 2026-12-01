@@ -15,7 +15,7 @@
 
 ### Документация проекта
 
-- [BuildIn - главная](https://buildin.ai/share/4ada687a-44ed-47c2-a024-7d3b7b09dd2d?code=H667TD[Buildin.AI]Trace)
+- [BuildIn - главная](https://buildin.ai/share/159c3b65-a107-4af3-8bdb-6549424c5ecf?code=H667TD[Buildin.AI]Разработка приложения)
 
 ### Сайт проекта
 
